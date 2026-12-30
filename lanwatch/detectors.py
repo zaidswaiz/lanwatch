@@ -183,6 +183,11 @@ class Stats:
         return (x - self.mean) / max(math.sqrt(self.s / max(self.n - 1, 1)), 0.5)
 
 
+def printable(text):
+    """DNS names can hold any byte. Never let one put control codes in a terminal or alert."""
+    return "".join(c if "!" <= c <= "~" else "?" for c in text)
+
+
 def split_name(name):
     """Split a DNS name into (subdomain, registered domain)."""
     parts = name.rstrip(".").split(".")
@@ -255,8 +260,8 @@ class DnsTunnel:
         g["hit"] = True
         types = {1: "A", 5: "CNAME", 10: "NULL", 15: "MX", 16: "TXT", 28: "AAAA", 65: "HTTPS"}
         return Alert(e.ts, "dns_tunnel", "high", e.client,
-                     f"{e.client}: likely DNS tunnel through {domain}",
-                     {"domain": domain, "unique_names": len(g["names"]), "estimated_bytes": round(size),
-                      "z_score": round(z, 1), "example": max(g["names"], key=len)[:80],
+                     f"{e.client}: likely DNS tunnel through {printable(domain)}",
+                     {"domain": printable(domain), "unique_names": len(g["names"]), "estimated_bytes": round(size),
+                      "z_score": round(z, 1), "example": printable(max(g["names"], key=len)[:80]),
                       "record_types": {types.get(t, str(t)): n for t, n in g["types"].most_common(4)}},
                      f"dns:{e.client}:{domain}")

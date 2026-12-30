@@ -84,6 +84,9 @@ class Logs(unittest.TestCase):
         self.assertIsNone(parse_line(self.UFW.format("ACK FIN")))
         self.assertIsNone(parse_line("nonsense"))
 
+    def test_fake_addresses_are_rejected(self):
+        self.assertIsNone(parse_line(self.UFW.format("SYN").replace("SRC=192.168.1.5", "SRC=\x1b[2Jevil")))
+
     def test_bsd_date_in_previous_year(self):
         now = time.mktime((2026, 1, 2, 0, 0, 0, 0, 0, -1))
         line = "Dec 31 23:00:00 " + self.UFW.format("SYN").split(" ", 1)[1]
@@ -157,6 +160,13 @@ class Detection(unittest.TestCase):
                  (Conn(i, A, f"192.168.1.{i + 10}", 22, "tcp", True), Dns(i, A, f"{i:064x}.evil.com", 16),
                   Conn(i, B, A, i, "tcp", False)) for a in e.feed(ev)}
         self.assertEqual(kinds, {"port_scan"})
+
+    def test_control_codes_in_names_never_reach_alerts(self):
+        e = engine()
+        got = [a for i in range(100) for a in e.feed(Dns(i, A, f"\x1b[2J\x9b{i:050x}.ev\x1bil.com", 16))]
+        self.assertEqual(len(got), 1)
+        self.assertTrue(got[0].summary.isprintable() and got[0].evidence["example"].isprintable())
+        self.assertTrue(got[0].evidence["domain"].isprintable())
 
     def test_baseline_survives_restart(self):
         home = Home(5).benign(30)

@@ -1,4 +1,5 @@
 """Firewall log parsing: Linux (ufw, iptables, nftables) and pfSense/OPNsense."""
+import ipaddress
 import re
 import time
 from datetime import datetime
@@ -32,6 +33,14 @@ def timestamp(line, now=None):
 
 def parse_line(line, now=None):
     """Return a Conn for a new TCP or UDP connection, or None."""
+    e = _parse(line, now)
+    try:                                        # log text is not trusted; accept real addresses only
+        return e and e._replace(src=str(ipaddress.ip_address(e.src)), dst=str(ipaddress.ip_address(e.dst)))
+    except ValueError:
+        return None
+
+
+def _parse(line, now):
     if "filterlog" in line:
         return _pfsense(line, now)
     f = dict(FIELD.findall(line))
