@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Lanwatch</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light;--ink:#14210f;--bg:#f6f8f3;--card:#fff;--line:#d5dccd;--dim:#586351;--scan:#1f5fd0;--lat:#c4271b;--dns:#8a4b00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:#173d2b;color:#fff;padding:22px max(4vw,16px)}
+header div{max-width:1100px;margin:auto;display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:space-between;align-items:baseline}
+h1{font-size:30px;line-height:1.1;margin:0}
+main{max-width:1100px;margin:auto;padding:24px max(4vw,16px)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px;margin:0 0 28px}
+dt{color:var(--dim);font-size:14px}dd{margin:0;font-size:28px;font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums}
+h2{font-size:21px;margin:0 0 10px}
+ol{list-style:none;margin:0;padding:0}
+li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:10px}
+.top{display:flex;flex-wrap:wrap;gap:2px 14px;justify-content:space-between}
+.kind{font-weight:700}.port_scan .kind{color:var(--scan)}.lateral_movement .kind{color:var(--lat)}.dns_tunnel .kind{color:var(--dns)}
+time{color:var(--dim);font-size:14px}
+.sum{font-size:18px;margin:2px 0 8px;overflow-wrap:anywhere}
+.ev{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:2px 14px;font-size:14px}
+.ev span:nth-child(odd){color:var(--dim)}.ev span:nth-child(even){font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+</style></head><body>
+<header><div><h1>Lanwatch</h1><span id="state">Loading</span></div></header>
+<main><dl id="nums"></dl><h2>Alerts</h2><ol id="list"></ol></main>
+<script>
+const $=i=>document.getElementById(i),N={port_scan:'Port scan',lateral_movement:'Lateral movement',dns_tunnel:'DNS tunnel'};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const val=v=>Array.isArray(v)?v.join(', '):v&&typeof v==='object'?Object.entries(v).map(([k,n])=>k+' '+n).join(', '):String(v);
+async function load(){
+  let d;try{d=await(await fetch('/api')).json()}catch{$('state').textContent='Lanwatch is not responding';return}
+  const s=d.status,old=s&&!s.replay&&Date.now()/1000-s.updated>30;
+  $('state').textContent=!s?'No data yet':s.replay?'Recorded capture':old?'Stopped '+new Date(s.updated*1000).toLocaleString():s.learned<1?`Learning what is normal, ${Math.floor(s.learned*100)}% done`:'Watching';
+  $('nums').replaceChildren(...(s?[['Alerts',d.alerts.length],['Connections',s.connections],['DNS queries',s.dns_queries],['Packets dropped',s.dropped],['Alerts not delivered',s.undelivered]]:[]).map(([k,v])=>{const b=el('div');b.append(el('dt','',k),el('dd','',v.toLocaleString()));return b}));
+  $('list').replaceChildren(...(d.alerts.length?d.alerts.map(a=>{const li=el('li',a.kind in N?a.kind:''),t=el('div','top'),ev=el('div','ev');
+    t.append(el('span','kind',`${N[a.kind]||a.kind}, ${a.severity}`),el('time','',new Date(a.ts*1000).toLocaleString()));
+    for(const[k,v]of Object.entries(a.evidence))ev.append(el('span','',k.replaceAll('_',' ')),el('span','',val(v)));
+    li.append(t,el('div','sum',a.summary),ev);return li}):[el('li','','No alerts so far.')]));
+}
+load();setInterval(load,5000);
+</script></body></html>

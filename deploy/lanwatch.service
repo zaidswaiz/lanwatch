@@ -1,0 +1,37 @@
+[Unit]
+Description=Lanwatch network traffic analyzer
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/lanwatch
+Environment=PYTHONDONTWRITEBYTECODE=1 LANWATCH_DB=/var/lib/lanwatch/lanwatch.db
+LoadCredential=config.toml:/etc/lanwatch/config.toml
+ExecStart=/usr/bin/python3 -m lanwatch -c ${CREDENTIALS_DIRECTORY}/config.toml run
+Restart=on-failure
+RestartSec=10
+
+# Runs as a throwaway user whose only privilege is raw packet capture.
+DynamicUser=yes
+StateDirectory=lanwatch
+SupplementaryGroups=adm
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_PACKET AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target
