@@ -2,9 +2,10 @@
 
 A self-hosted network traffic analyzer for home labs. It watches a network interface or a firewall log, learns what is normal, and alerts you to port scans, lateral movement and DNS tunnels.
 
-![The Lanwatch dashboard showing three alerts from the simulated demo](docs/dashboard.png)
+![The Lanwatch dashboard in the simulated demo: an activity timeline, three alerts and an explanation of the selected one](docs/dashboard.png)
 
 - **Statistical detection.** A sequential probability ratio test, a Gamma-Poisson model and an entropy-based volume model. [How it works](docs/how-it-works.md)
+- **Dashboard** that explains each alert in plain words, shows why it was flagged and suggests what to do.
 - **Alerts** by ntfy, Discord, Slack, email or webhook, each with the evidence behind it.
 - **Inputs:** live capture, pcap files, and ufw, iptables, nftables, pfSense and OPNsense logs.
 - **No dependencies** beyond Python 3.11. Runs as a locked-down systemd service whose only privilege is packet capture.
@@ -14,9 +15,10 @@ A self-hosted network traffic analyzer for home labs. It watches a network inter
 ```
 git clone https://github.com/zaidswaiz/lanwatch
 cd lanwatch
-python3 -m lanwatch demo demo.pcap
-python3 -m lanwatch pcap demo.pcap
+python3 -m lanwatch demo
 ```
+
+This simulates two days on a home network with three attacks in it and opens the dashboard. On Windows, type `python` instead of `python3`.
 
 Then follow the [setup and test guide](docs/setup.md) to run it on a server.
 

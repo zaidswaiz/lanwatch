@@ -100,7 +100,7 @@ class PortScan:
                      f"{e.src}: {shape}",
                      {"failed_first_contacts": len(failed), "ports": ports[:20],
                       "addresses": addresses[:20], "seconds": round(e.ts - failed[0][0], 1),
-                      "log_likelihood_ratio": round(llr, 1)}, f"port_scan:{e.src}")
+                      "log_likelihood_ratio": round(llr, 1), "alert_at": round(self.high, 1)}, f"port_scan:{e.src}")
 
 
 def nb_tail(k, a, b):
@@ -164,7 +164,7 @@ class Lateral:
         return Alert(e.ts, "lateral_movement", "high", e.src,
                      f"{e.src}: reached {k} new admin services within an hour",
                      {"new_destinations": reached[:20], "p_value": float(f"{p:.2g}"),
-                      "usual_new_per_hour": round(h["a"] / h["b"], 3)}, f"lateral:{e.src}")
+                      "alert_at": self.p, "usual_new_per_hour": round(h["a"] / h["b"], 3)}, f"lateral:{e.src}")
 
 
 class Stats:
@@ -262,6 +262,6 @@ class DnsTunnel:
         return Alert(e.ts, "dns_tunnel", "high", e.client,
                      f"{e.client}: likely DNS tunnel through {printable(domain)}",
                      {"domain": printable(domain), "unique_names": len(g["names"]), "estimated_bytes": round(size),
-                      "z_score": round(z, 1), "example": printable(max(g["names"], key=len)[:80]),
+                      "z_score": round(z, 1), "alert_at": self.limit, "example": printable(max(g["names"], key=len)[:80]),
                       "record_types": {types.get(t, str(t)): n for t, n in g["types"].most_common(4)}},
                      f"dns:{e.client}:{domain}")

@@ -5,6 +5,7 @@ import tomllib
 
 DEFAULTS = {
     "networks": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fd00::/8", "fe80::/10"],
+    "names": {},
     "database": "lanwatch.db",
     "source": {"interfaces": [], "promiscuous": True, "log_file": ""},
     "detect": {"learn_hours": 24, "cooldown_minutes": 30, "allow_sources": [],
@@ -18,6 +19,9 @@ DEFAULTS = {
 
 def merge(base, new, path=""):
     for k, v in new.items():
+        if path == "names.":                    # any address can have a name
+            base[k] = str(v)
+            continue
         if k not in base:
             raise SystemExit(f"Unknown setting in config: {path}{k}")
         if isinstance(base[k], dict):

@@ -4,6 +4,11 @@
 # Addresses that belong to you.
 networks = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fd00::/8", "fe80::/10"]
 
+# Names to show for your devices on the dashboard.
+[names]
+# "192.168.1.20" = "Home server"
+# "192.168.1.101" = "Work laptop"
+
 [source]
 interfaces = ["eth0"]       # list them with: ip -br link
 log_file = ""               # optional firewall log to follow, such as "/var/log/ufw.log"
@@ -16,7 +21,7 @@ dns_ignore = []             # domains to skip, such as ["spamhaus.org"]
 
 [dashboard]
 enabled = true
-host = "127.0.0.1"          # has no login, so keep it on localhost
+host = "127.0.0.1"          # has no login, so keep it on localhost (elsewhere it is read-only)
 port = 8787
 
 # Fill in any of these to get alerts. Then run: sudo /opt/lanwatch/deploy/test-alert.sh

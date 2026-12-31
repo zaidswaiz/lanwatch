@@ -6,6 +6,9 @@ import sqlite3
 from .detectors import DnsTunnel, Lateral, Networks, PortScan, Stats
 from .events import Dns
 
+BUCKET = 600        # traffic history is kept in ten-minute steps
+KEEP = 31 * 86400
+
 
 class Engine:
     def __init__(self, cfg):
@@ -19,6 +22,7 @@ class Engine:
         self.cooldown = d["cooldown_minutes"] * 60
         self.started, self.last, self.recent = None, 0.0, {}
         self.counts = {"connections": 0, "dns_queries": 0}
+        self.traffic = {}
 
     @property
     def learning(self):
@@ -29,6 +33,8 @@ class Engine:
         if self.started is None:
             self.started = e.ts
         self.last = max(self.last, e.ts)
+        slot = self.traffic.setdefault(int(e.ts // BUCKET) * BUCKET, [0, 0])
+        slot[isinstance(e, Dns)] += 1
         if isinstance(e, Dns):
             self.counts["dns_queries"] += 1
             found = [] if e.client in self.allow else [self.dns.feed(e, self.learning)]
@@ -69,8 +75,11 @@ class Store:
         self.db = sqlite3.connect(path)
         self.db.executescript("""PRAGMA journal_mode=WAL;
             CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY, ts REAL, kind TEXT,
-                severity TEXT, src TEXT, summary TEXT, evidence TEXT);
+                severity TEXT, src TEXT, summary TEXT, evidence TEXT, reviewed INTEGER DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS traffic(ts INTEGER PRIMARY KEY, connections INTEGER, dns INTEGER);
             CREATE TABLE IF NOT EXISTS state(name TEXT PRIMARY KEY, value TEXT);""")
+        if "reviewed" not in [c[1] for c in self.db.execute("PRAGMA table_info(alerts)")]:
+            self.db.execute("ALTER TABLE alerts ADD COLUMN reviewed INTEGER DEFAULT 0")     # made by 0.1
 
     def add(self, a):
         with self.db:
@@ -85,8 +94,24 @@ class Store:
         row = self.db.execute("SELECT value FROM state WHERE name=?", (name,)).fetchone()
         return json.loads(row[0]) if row else None
 
-    def alerts(self, limit=200):
-        rows = self.db.execute("SELECT ts,kind,severity,src,summary,evidence FROM alerts "
+    def add_traffic(self, engine):
+        """Move the engine's traffic counts into the history."""
+        with self.db:
+            self.db.executemany("INSERT INTO traffic VALUES(?,?,?) ON CONFLICT(ts) DO UPDATE SET "
+                                "connections=connections+excluded.connections, dns=dns+excluded.dns",
+                                [(t, c, d) for t, (c, d) in engine.traffic.items()])
+            self.db.execute("DELETE FROM traffic WHERE ts < ?", (engine.last - KEEP,))
+        engine.traffic.clear()
+
+    def traffic(self):
+        return self.db.execute("SELECT ts,connections,dns FROM traffic ORDER BY ts").fetchall()
+
+    def review(self, alert_id, reviewed):
+        with self.db:
+            return self.db.execute("UPDATE alerts SET reviewed=? WHERE id=?", (int(reviewed), alert_id)).rowcount == 1
+
+    def alerts(self, limit=500):
+        rows = self.db.execute("SELECT id,ts,kind,severity,src,summary,evidence,reviewed FROM alerts "
                                "ORDER BY ts DESC, id DESC LIMIT ?", (limit,))
-        return [dict(ts=t, kind=k, severity=v, src=s, summary=m, evidence=json.loads(e))
-                for t, k, v, s, m, e in rows]
+        return [dict(id=i, ts=t, kind=k, severity=v, src=s, summary=m, evidence=json.loads(e), reviewed=bool(r))
+                for i, t, k, v, s, m, e, r in rows]

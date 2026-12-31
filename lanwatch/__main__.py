@@ -5,7 +5,9 @@ import os
 import selectors
 import signal
 import sys
+import tempfile
 import time
+import webbrowser
 
 from . import __version__, config
 from .engine import Engine, Store
@@ -74,7 +76,7 @@ def run(cfg, args):
     decoder, begun, dropped = Decoder(), time.time(), 0
     if cfg["dashboard"]["enabled"]:
         from .web import serve
-        serve(cfg["dashboard"], cfg["database"])
+        serve(cfg["dashboard"], cfg["database"], cfg["names"])
         print(f"Dashboard: http://{cfg['dashboard']['host']}:{cfg['dashboard']['port']}", file=sys.stderr)
     print(f"Watching {', '.join(src['interfaces'] + ([src['log_file']] if tail else []))}. "
           f"Alerts go to: {', '.join(notifier.channels) or 'this log only'}.", file=sys.stderr, flush=True)
@@ -88,7 +90,10 @@ def run(cfg, args):
 
     def status():
         learned = engine.started and min(1, (time.time() - engine.started) / max(engine.learn, 1))
-        store.put("status", {"updated": time.time(), "since": begun, "packets": decoder.packets,
+        store.add_traffic(engine)
+        store.put("status", {"updated": time.time(), "since": begun,
+                             "watching": src["interfaces"] + ([src["log_file"]] if tail else []),
+                             "packets": decoder.packets,
                              "dropped": dropped, "undelivered": notifier.failed,
                              "learned": learned or 0, "channels": notifier.channels, **engine.counts})
 
@@ -121,6 +126,34 @@ def run(cfg, args):
         notifier.close()
 
 
+def show_dashboard(cfg, database, browser=False):
+    from .web import serve
+    try:
+        serve(cfg["dashboard"], database, cfg["names"])
+    except OSError as e:
+        raise SystemExit(f"Cannot open the dashboard on port {cfg['dashboard']['port']}: {e.strerror}")
+    url = f"http://{cfg['dashboard']['host']}:{cfg['dashboard']['port']}"
+    print(f"Dashboard: {url} (Ctrl+C to stop)", flush=True)
+    if browser:
+        webbrowser.open(url)
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        pass
+
+
+def demo(cfg, args):
+    """Simulate two days of traffic that end about now, analyze it and show the result."""
+    from .sim import NAMES, write_demo
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        args.command, args.file, args.save, args.learn_hours = "pcap", os.path.join(d, "demo.pcap"), os.path.join(d, "demo.db"), None
+        print(write_demo(args.file, args.seed, (time.time() // 3600 - 48) * 3600))
+        analyze(cfg, args)
+        cfg["names"] = NAMES
+        show_dashboard(cfg, args.save, not args.no_browser)
+
+
 def analyze(cfg, args):
     if args.learn_hours is not None:
         cfg["detect"]["learn_hours"] = args.learn_hours
@@ -143,9 +176,11 @@ def analyze(cfg, args):
         store = Store(args.save)
         for a in found:
             store.add(a)
+        store.add_traffic(engine)
         store.put("status", {"updated": engine.last, "since": engine.started, "packets": decoder.packets,
                              "dropped": 0, "undelivered": 0, "learned": 0 if engine.learning else 1,
                              "channels": [], "replay": True, **engine.counts})
+        store.db.close()
     print(f"{len(found)} alerts from {engine.counts['connections']} connections and "
           f"{engine.counts['dns_queries']} DNS queries.", file=sys.stderr)
 
@@ -165,8 +200,9 @@ def main():
         q.add_argument("file")
         q.add_argument("--learn-hours", type=float)
         q.add_argument("--save", metavar="DB", help="also save the results for the dashboard")
-    d = sub.add_parser("demo", help="write a simulated capture with three attacks in it")
-    d.add_argument("file")
+    d = sub.add_parser("demo", help="show simulated traffic with three attacks in it")
+    d.add_argument("file", nargs="?", help="only write the capture to this file")
+    d.add_argument("--no-browser", action="store_true")
     d.add_argument("--seed", type=int, default=1)
     s = sub.add_parser("dashboard", help="open the dashboard on a saved database")
     s.add_argument("database")
@@ -177,19 +213,15 @@ def main():
         run(cfg, args)
     elif args.command in ("pcap", "log"):
         analyze(cfg, args)
-    elif args.command == "demo":
+    elif args.command == "demo" and args.file:
         from .sim import write_demo
         print(write_demo(args.file, args.seed))
+    elif args.command == "demo":
+        demo(cfg, args)
     elif args.command == "dashboard":
-        from .web import serve
         if not os.path.exists(args.database):
             raise SystemExit(f"No such file: {args.database}")
-        serve(cfg["dashboard"], args.database)
-        print(f"Dashboard: http://{cfg['dashboard']['host']}:{cfg['dashboard']['port']} (Ctrl+C to stop)", flush=True)
-        try:
-            signal.pause()
-        except KeyboardInterrupt:
-            pass
+        show_dashboard(cfg, args.database)
     else:
         n = Notifier(cfg["alerts"])
         if not n.channels:

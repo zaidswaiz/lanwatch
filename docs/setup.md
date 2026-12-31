@@ -13,12 +13,12 @@ Open a terminal and run:
 ```
 git clone https://github.com/zaidswaiz/lanwatch
 cd lanwatch
-python3 -m lanwatch demo demo.pcap
-python3 -m lanwatch pcap demo.pcap --save demo.db
-python3 -m lanwatch dashboard demo.db
+python3 -m lanwatch demo
 ```
 
-**You should see** 3 alerts: a port scan, lateral movement and a DNS tunnel. Open http://127.0.0.1:8787 to see them on the dashboard, then press Ctrl+C.
+On Windows, type `python` instead of `python3`.
+
+**You should see** the dashboard open in your browser with 3 alerts: a port scan, lateral movement and a DNS tunnel. If it doesn't open, go to http://127.0.0.1:8787. Choose an alert to see what happened and what to do. Press Ctrl+C in the terminal when you're done.
 
 ## 2. Try it on your real network (5 minutes, Linux server)
 
@@ -80,6 +80,8 @@ To open the dashboard from your computer, run this and visit http://127.0.0.1:87
 ```
 ssh -L 8787:127.0.0.1:8787 you@SERVER
 ```
+
+To show names instead of addresses, add your devices under `[names]` in `/etc/lanwatch/config.toml` and restart Lanwatch.
 
 ## 4. Get alerts on your phone
 

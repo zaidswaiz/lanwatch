@@ -2,6 +2,7 @@
 import json
 import random
 import socket
+import sqlite3
 import struct
 import sys
 import tempfile
@@ -175,6 +176,7 @@ class Detection(unittest.TestCase):
             for ev in d.feed(ts, p):
                 first.feed(ev)
         store = Store(":memory:")
+        self.addCleanup(store.db.close)
         store.put("baseline", first.dump())
         second = engine(learn_hours=24)
         second.load(store.get("baseline"))
@@ -226,13 +228,60 @@ class Outputs(unittest.TestCase):
             url = f"http://127.0.0.1:{s.server_port}"
             with urllib.request.urlopen(url + "/api") as r:
                 self.assertEqual(json.load(r)["alerts"][0]["summary"], "a <b> `c`")
-            with self.assertRaises(urllib.error.HTTPError) as e:
-                urllib.request.urlopen(urllib.request.Request(url + "/api", headers={"Host": "evil.com"}))
-            self.assertEqual(e.exception.code, 403)
-            e.exception.close()
+
+            def code(path, body=None, **headers):
+                try:
+                    with urllib.request.urlopen(urllib.request.Request(
+                            url + path, body, {k.replace("_", "-"): v for k, v in headers.items()})) as r:
+                        return r.status
+                except urllib.error.HTTPError as e:
+                    e.close()
+                    return e.code
+
+            self.assertEqual(code("/api", Host="evil.com"), 403)
+            good = b'{"id": 1, "reviewed": true}'
+            self.assertEqual(code("/api/review", good), 403)                       # as another website would send it
+            self.assertEqual(code("/api/review", good, X_Lanwatch="1", Host="evil.com"), 403)
+            for bad in (b"[]", b"{}", b"x", b'{"id": "1", "reviewed": true}', b'{"id": 1, "reviewed": 2}', b" " * 2000):
+                self.assertEqual(code("/api/review", bad, X_Lanwatch="1"), 400)
+            self.assertFalse(store.alerts()[0]["reviewed"])
+            self.assertEqual(code("/api/review", b'{"id": 9, "reviewed": true}', X_Lanwatch="1"), 404)
+            self.assertEqual(code("/api/review", good, X_Lanwatch="1"), 200)
+            self.assertTrue(store.alerts()[0]["reviewed"])
             s.shutdown()
             s.server_close()
             store.db.close()
+
+    def test_database_from_first_version_is_upgraded(self):
+        with tempfile.TemporaryDirectory() as d:
+            db = sqlite3.connect(f"{d}/x.db")
+            with db:
+                db.execute("CREATE TABLE alerts(id INTEGER PRIMARY KEY, ts REAL, kind TEXT, severity TEXT, "
+                           "src TEXT, summary TEXT, evidence TEXT)")
+                db.execute("INSERT INTO alerts VALUES(1,1,'port_scan','high','a','b','{}')")
+            db.close()
+            for _ in range(2):
+                store = Store(f"{d}/x.db")
+                self.assertFalse(store.alerts()[0]["reviewed"])
+                store.db.close()
+
+    def test_traffic_history(self):
+        e, store = engine(), Store(":memory:")
+        for t in (0, 1, 700):
+            e.feed(Conn(t, A, B, 80, "tcp", True))
+        e.feed(Dns(2, A, "example.com", 1))
+        store.add_traffic(e)
+        e.feed(Conn(3, A, B, 80, "tcp", True))
+        store.add_traffic(e)
+        self.assertEqual(store.traffic(), [(0, 3, 1), (600, 1, 0)])
+        e.feed(Conn(40 * 86400, A, B, 80, "tcp", True))
+        store.add_traffic(e)
+        self.assertEqual(len(store.traffic()), 1)
+        store.db.close()
+
+    def test_device_names(self):
+        cfg = config.merge(config.load(), {"names": {A: "Laptop"}})
+        self.assertEqual(cfg["names"], {A: "Laptop"})
 
     def test_unknown_setting_is_reported(self):
         with self.assertRaises(SystemExit):

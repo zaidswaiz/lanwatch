@@ -106,8 +106,13 @@ def write_pcap(path, packets):
             f.write(struct.pack("<IIII", int(ts), int(ts % 1 * 1e6), len(p), len(p)) + p)
 
 
-def write_demo(path, seed=1):
-    h = Home(seed).benign(48)
+NAMES = {Home.ROUTER: "Router", Home.NAS: "File server", Home.SERVER: "Home server", Home.PI: "Raspberry Pi",
+         **dict(zip(Home.LAPTOPS, ["Work laptop", "Family laptop", "Old laptop"])),
+         **dict(zip(Home.GADGETS, ["Smart TV", "Camera", "Smart plug"]))}
+
+
+def write_demo(path, seed=1, start=None):
+    h = Home(seed, start or 1_767_600_000.0).benign(48)
     gadget, laptop = h.GADGETS[1], h.LAPTOPS[2]
     h.port_scan(30, gadget, h.SERVER)
     h.lateral(36, gadget)

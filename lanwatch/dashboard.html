@@ -1,41 +1,231 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Lanwatch</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23173d2b'/%3E%3Cpath d='M5 17h6l3-8 5 15 3-7h5' stroke='%23fff' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:light;--ink:#14210f;--bg:#f6f8f3;--card:#fff;--line:#d5dccd;--dim:#586351;--scan:#1f5fd0;--lat:#c4271b;--dns:#8a4b00}
+:root{color-scheme:light;--bg:#f3f5f1;--card:#fff;--ink:#141c17;--dim:#56615a;--line:#d8ded8;--soft:#eaeee9;--top:#173d2b;--go:#17633f;--goink:#fff;--col:#8b9a90;
+ --port_scan:#257de0;--lateral_movement:#f47230;--dns_tunnel:#00b894;--warn:#8a4b00;--warnbg:#fff1d9}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101412;--card:#191e1b;--ink:#eef2ee;--dim:#a3aea6;--line:#303833;--soft:#232a26;--top:#12301f;--go:#8fd3ad;--goink:#0c1a12;--col:#6d7b72;
+ --port_scan:#338ced;--lateral_movement:#e76624;--dns_tunnel:#00a888;--warn:#ffd28a;--warnbg:#3a2a0c}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-header{background:#173d2b;color:#fff;padding:22px max(4vw,16px)}
-header div{max-width:1100px;margin:auto;display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:space-between;align-items:baseline}
-h1{font-size:30px;line-height:1.1;margin:0}
-main{max-width:1100px;margin:auto;padding:24px max(4vw,16px)}
-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px;margin:0 0 28px}
-dt{color:var(--dim);font-size:14px}dd{margin:0;font-size:28px;font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums}
-h2{font-size:21px;margin:0 0 10px}
-ol{list-style:none;margin:0;padding:0}
-li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:10px}
-.top{display:flex;flex-wrap:wrap;gap:2px 14px;justify-content:space-between}
-.kind{font-weight:700}.port_scan .kind{color:var(--scan)}.lateral_movement .kind{color:var(--lat)}.dns_tunnel .kind{color:var(--dns)}
-time{color:var(--dim);font-size:14px}
-.sum{font-size:18px;margin:2px 0 8px;overflow-wrap:anywhere}
-.ev{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:2px 14px;font-size:14px}
-.ev span:nth-child(odd){color:var(--dim)}.ev span:nth-child(even){font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+.in{max-width:1240px;margin:auto;padding-inline:max(3vw,16px)}
+header{background:var(--top);color:#fff}
+header .in{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:56px}
+header b{font-size:19px;letter-spacing:-.01em}
+#state{font-size:15px;color:#d5e5db;text-align:right}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.08;letter-spacing:-.025em;margin:0 0 6px}
+h2{font-size:20px;line-height:1.25;margin:0}
+h3{font-size:16px;margin:22px 0 6px}
+.hero{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:18px 40px;padding-block:32px 24px}
+.hero p{margin:0;color:var(--dim);font-size:17px}
+dl{display:flex;flex-wrap:wrap;gap:8px 32px;margin:0}dt{color:var(--dim);font-size:14px}dd{margin:0;font-size:22px;font-weight:600;line-height:1.2}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+button,select{font:inherit;font-size:16px;color:inherit;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer}
+button:hover,select:hover{border-color:var(--dim)}
+:focus-visible{outline:3px solid var(--port_scan);outline-offset:2px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.filters label{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--dim)}
+.filters input{width:20px;height:20px;accent-color:var(--go)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{border:0;border-radius:0;min-height:42px}.seg button+button{border-left:1px solid var(--line)}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--card)}
+#chart{display:block;width:100%;overflow:visible}
+#chart text{fill:var(--dim);font-size:13px}
+#chart .hit{cursor:pointer}
+.tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--card);border-radius:6px;padding:7px 10px;font-size:14px;line-height:1.4;max-width:260px}
+.tip b{display:block}
+.main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;margin-top:16px;align-items:start}
+.list{list-style:none;margin:0;padding:0}
+.list>li+li{margin-top:8px}
+.row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;padding:12px 14px;border-radius:10px;align-items:baseline}
+.row[aria-expanded=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.row strong{font-weight:600}.row span{color:var(--dim);font-size:15px;overflow-wrap:anywhere}.row time{color:var(--dim);font-size:14px;white-space:nowrap}
+.row .who{grid-column:2/4}
+.done strong{font-weight:400;color:var(--dim)}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--c);display:inline-block;flex:none}
+.lateral_movement .dot,.dot.lateral_movement{border-radius:2px;transform:rotate(45deg) scale(.85)}.dns_tunnel .dot,.dot.dns_tunnel{border-radius:2px}
+.done .dot{background:none;box-shadow:inset 0 0 0 2px var(--c)}
+.port_scan{--c:var(--port_scan)}.lateral_movement{--c:var(--lateral_movement)}.dns_tunnel{--c:var(--dns_tunnel)}
+#detail{position:sticky;top:16px}
+#detail h2{font-size:26px;letter-spacing:-.015em}
+#detail p{margin:6px 0;max-width:64ch}
+.sub{color:var(--dim)}
+.meter{position:relative;height:12px;border-radius:6px;background:var(--soft);margin:30px 0 8px}
+.meter i{display:block;height:100%;border-radius:6px;background:var(--c)}
+.meter u{position:absolute;top:-5px;bottom:-5px;border-left:2px solid var(--ink);text-decoration:none}
+.meter .l span{right:auto!important;left:-2px}
+.meter u span{position:absolute;bottom:100%;right:-2px;white-space:nowrap;font-size:14px;color:var(--dim);padding-bottom:1px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chips li{background:var(--soft);border-radius:6px;padding:3px 9px;font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#detail ol{margin:0;padding-left:22px}#detail ol li{margin:4px 0;max-width:62ch}
+code{font:14px/1.5 ui-monospace,Consolas,Menlo,monospace;background:var(--soft);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.go{background:var(--go);color:var(--goink);border-color:var(--go);font-weight:600}
+details{margin-top:14px;color:var(--dim)}summary{cursor:pointer;min-height:32px}
+table{border-collapse:collapse;width:100%;font-size:15px;color:var(--ink)}th{text-align:left;font-weight:500;color:var(--dim)}td,th{padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+tbody tr:last-child td{border:0}.num{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow:auto;max-height:320px}
+.link{border:0;background:none;padding:0;min-height:0;text-decoration:underline;text-underline-offset:3px;text-align:left}
+.devices{margin-block:16px 48px}
+.empty{color:var(--dim);padding:18px 0}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}#detail{position:static;margin-top:8px}.card{padding:16px}.hide{display:none}}
+@media(max-width:600px){.filters select{flex:1 1 40%}.devices :is(td,th):nth-child(3){display:none}.devices th{white-space:nowrap}.devices td{overflow-wrap:break-word}}
+@media(prefers-reduced-motion:no-preference){.meter i{transition:width .3s}}
 </style></head><body>
-<header><div><h1>Lanwatch</h1><span id="state">Loading</span></div></header>
-<main><dl id="nums"></dl><h2>Alerts</h2><ol id="list"></ol></main>
+<header><div class="in"><b>Lanwatch</b><span id="state" role="status">Loading</span></div></header>
+<main class="in">
+ <section class="hero"><div><h1 id="verdict">Loading</h1><p id="latest"></p></div><dl id="nums"></dl></section>
+ <div id="warnings"></div>
+ <div class="filters">
+  <div class="seg" id="range" role="group" aria-label="Time range"></div>
+  <select id="kind" aria-label="Alert type"><option value="">All alert types</option></select>
+  <select id="device" aria-label="Device"><option value="">All devices</option></select>
+  <label><input type="checkbox" id="old" checked>Show reviewed</label>
+ </div>
+ <section class="card"><h2>Activity</h2><svg id="chart" role="img" aria-label="Alerts, connections and DNS lookups over time"></svg>
+  <details id="tablebox"><summary>Show as a table</summary><div class="scroll"><table><thead><tr><th>From</th><th class="num">Connections</th><th class="num">DNS lookups</th><th class="num">Alerts</th></tr></thead><tbody id="cells"></tbody></table></div></details></section>
+ <div class="main"><section><h2 id="count" style="margin:4px 0 10px"></h2><ul class="list" id="list"></ul></section><article class="card" id="detail" aria-live="polite"></article></div>
+ <section class="card devices"><h2>Devices with alerts</h2><div id="devs"></div></section>
+</main>
+<div class="tip" id="tip" hidden></div>
 <script>
-const $=i=>document.getElementById(i),N={port_scan:'Port scan',lateral_movement:'Lateral movement',dns_tunnel:'DNS tunnel'};
-const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const val=v=>Array.isArray(v)?v.join(', '):v&&typeof v==='object'?Object.entries(v).map(([k,n])=>k+' '+n).join(', '):String(v);
+{
+const $=i=>document.getElementById(i),el=(t,c,...x)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...x.filter(v=>v!=null));return e};
+const svg=(t,a)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);return e};
+const KIND={port_scan:'Port scan',lateral_movement:'Lateral movement',dns_tunnel:'DNS tunnel'};
+const MANY={port_scan:'Port scans',lateral_movement:'Lateral movement',dns_tunnel:'DNS tunnels'};
+const num=n=>Number(n).toLocaleString(),plural=(n,w)=>`${num(n)} ${w}${n===1?'':'s'}`;
+const time=t=>new Date(t*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const day=t=>new Date(t*1000).toLocaleDateString([],{month:'short',day:'numeric'});
+const when=(t,mid)=>{const d=new Date(t*1000),n=new Date(),y=new Date(n);y.setDate(n.getDate()-1);const s=d.toDateString();return(s===n.toDateString()?mid?'today':'Today':s===y.toDateString()?mid?'yesterday':'Yesterday':day(t))+', '+time(t)};
+const RANGES=[['24 hours',1],['7 days',7],['30 days',30],['All',0]];
+let D=null,range=null,open=null,sig='',touched=false;
+const name=ip=>D.names[ip]||ip,full=ip=>D.names[ip]?`${D.names[ip]} (${ip})`:ip;
+
+/* ---------- what each alert means, in plain words ---------- */
+const span=s=>s<90?plural(Math.max(1,Math.round(s)),'second'):s<5400?plural(Math.round(s/60),'minute'):plural(Math.round(s/3600),'hour');
+const EXPLAIN={
+ port_scan(a,e){const many=e.addresses.length>1;return{
+  what:`${name(a.src)} tried ${plural(e.failed_first_contacts,'new connection')} in ${span(e.seconds)} that nothing answered, ${many?`across ${plural(e.addresses.length,'address').replace('addresss','addresses')}`:`all on ${name(e.addresses[0])}`}. That is how someone looks for a way in.`,
+  why:'Normal devices mostly connect to things that answer. The score rises with every new connection that fails.',
+  value:e.log_likelihood_ratio,limit:e.alert_at,text:v=>`score ${v}`,
+  groups:[['Ports tried',e.ports],['Addresses tried',e.addresses.map(full)]],
+  steps:[`Check whether someone ran a scanner such as nmap on ${name(a.src)}.`,'If nobody did, disconnect the device and look for software you don\'t recognize.',['If it scans on purpose, add ',`"${a.src}"`,' to ','allow_sources',' in the settings.']]}},
+ lateral_movement(a,e){const l=-Math.log10(e.p_value),odds=v=>`1 in ${num(Number((10**v).toPrecision(2)))}`;return{
+  what:`${name(a.src)} connected to ${plural(e.new_destinations.length,'admin service')} it had never used before, all within an hour. An intruder who controls one device does this to reach others.`,
+  why:`This device normally reaches ${e.usual_new_per_hour<.05?'almost no':'about '+e.usual_new_per_hour} new services an hour. The chance of this many by coincidence is about ${odds(l)}.`,
+  value:l,limit:e.alert_at&&-Math.log10(e.alert_at),text:odds,
+  groups:[['New services reached',e.new_destinations.map(d=>{const i=d.lastIndexOf(' ('),ip=d.slice(0,i);return D.names[ip]?`${D.names[ip]} ${d.slice(i+1)}`:d})]],
+  steps:[`Check whether you, or a backup or update tool, connected from ${name(a.src)}.`,'If not, disconnect it, then change the passwords for the services listed above.','Look at the sign-in history on each of those devices.']}},
+ dns_tunnel(a,e){return{
+  what:`${name(a.src)} looked up ${plural(e.unique_names,'different name')} under ${e.domain}. The names hold about ${num(e.estimated_bytes)} bytes of random-looking data, which is how information is smuggled out through DNS.`,
+  why:'The amount of data in the names is far above what is usual on your network, measured in standard deviations.',
+  value:e.z_score,limit:e.alert_at,text:v=>`${v} standard deviations above normal`,mark:v=>v,
+  groups:[['Domain',[e.domain]],['Longest name looked up',[e.example]],['Record types',Object.entries(e.record_types).map(([k,n])=>`${k}, ${num(n)}`)]],
+  steps:[`Search the web for ${e.domain} to see who runs it.`,`If you don't recognize it, block the domain and check what is running on ${name(a.src)}.`,['If it belongs to a service you trust, add ',`"${e.domain}"`,' to ','dns_ignore',' in the settings.']]}}};
+function detail(a){
+  const box=$('detail');box.className='card '+(a?a.kind:'hide');
+  if(!a){box.replaceChildren(el('p','sub','Choose an alert to see what happened and what to do.'));return}
+  let x=null;try{x=EXPLAIN[a.kind]?.(a,a.evidence)}catch{}
+  const out=[el('h2','',KIND[a.kind]||a.kind),el('p','sub',`${full(a.src)} · ${when(a.ts)}`),el('p','',x?x.what:a.summary)];
+  if(x){out.push(el('h3','','Why it was flagged'),el('p','',x.why));
+    if(x.limit){const top=Math.max(x.value,x.limit)*1.15,m=el('div','meter'),i=el('i'),u=el('u','',el('span','','Alert level: '+(x.mark||x.text)(x.limit)));
+      i.style.width=100*x.value/top+'%';u.style.left=100*x.limit/top+'%';if(x.limit/top<.6)u.className='l';m.setAttribute('role','img');m.setAttribute('aria-label',`This alert: ${x.text(x.value)}. Alert level: ${x.text(x.limit)}.`);
+      m.append(i,u);out.push(m,el('p','sub','This alert: '+x.text(x.value)))}
+    for(const[h,v]of x.groups)out.push(el('h3','',h),el('ul','chips',...v.map(t=>el('li','',String(t)))));
+    out.push(el('h3','','What to do'),el('ol','',...x.steps.map(s=>el('li','',...(Array.isArray(s)?s.map((t,i)=>i%2?el('code','',t):t):[s])))))}
+  const acts=el('div','acts');
+  if(D.can_review){const b=el('button',a.reviewed?'':'go',a.reviewed?'Mark as not reviewed':'Mark as reviewed');b.id='review';b.onclick=()=>review(a,b);acts.append(b)}
+  const c=el('button','','Copy details');c.onclick=async()=>{try{await navigator.clipboard.writeText(`${a.summary}\n${new Date(a.ts*1000).toISOString()}\n${JSON.stringify(a.evidence,null,2)}`);c.textContent='Copied'}catch{c.textContent='Copy failed'}setTimeout(()=>c.textContent='Copy details',1500)};acts.append(c);
+  const t=el('tbody');for(const[k,v]of Object.entries(a.evidence))t.append(el('tr','',el('th','',k.replaceAll('_',' ')),el('td','',Array.isArray(v)?v.join(', '):v&&typeof v==='object'?Object.entries(v).map(p=>p.join(' ')).join(', '):String(v))));
+  out.push(acts,el('details','',el('summary','','Raw numbers'),el('table','',t)));box.replaceChildren(...out)}
+async function review(a,b){b.disabled=true;
+  try{const r=await fetch('/api/review',{method:'POST',headers:{'X-Lanwatch':'1','Content-Type':'application/json'},body:JSON.stringify({id:a.id,reviewed:!a.reviewed})});if(!r.ok)throw 0;
+    a.reviewed=!a.reviewed;draw();$('review')?.focus()}
+  catch{b.disabled=false;b.textContent='Could not save. Try again'}}
+
+/* ---------- filters ---------- */
+const now=()=>D.status?.replay?D.status.updated:Date.now()/1000;
+function bounds(){const end=now(),first=Math.min(...D.traffic.slice(0,1).map(t=>t[0]),...D.alerts.map(a=>a.ts),end-3600);return[range?end-range*86400:first,end]}
+function shown(){const[a,b]=bounds();return D.alerts.filter(x=>x.ts>=a&&x.ts<=b+60&&(!$('kind').value||x.kind===$('kind').value)&&(!$('device').value||x.src===$('device').value)&&($('old').checked||!x.reviewed))}
+for(const[t,d]of RANGES){const b=el('button','',t);b.dataset.d=d;b.onclick=()=>{range=d;draw()};$('range').append(b)}
+for(const k in KIND){const o=el('option','',MANY[k]);o.value=k;$('kind').append(o)}
+for(const i of['kind','device','old'])$(i).onchange=()=>draw();
+
+/* ---------- activity chart ---------- */
+function tip(e,...x){const t=$('tip');if(!x.length){t.hidden=true;return}t.replaceChildren(el('b','',x[0]),...x.slice(1).map(s=>el('div','',s)));t.hidden=false;
+  const r=e.clientX!=null&&e.type!=='focus'?{x:e.clientX,y:e.clientY}:(b=>({x:b.x+b.width/2,y:b.y}))(e.target.getBoundingClientRect());
+  t.style.left=Math.max(8,Math.min(innerWidth-t.offsetWidth-8,r.x+12))+'px';t.style.top=Math.max(8,r.y-t.offsetHeight-12)+'px'}
+function nice(m){const p=10**Math.floor(Math.log10(Math.max(m,1)));return[1,2,5,10].map(k=>k*p).find(v=>v>=m)}
+function chart(list){
+  const s=$('chart'),W=s.clientWidth;if(!W)return;const small=W<600,L=small?46:132,R=6,[t0,t1]=bounds(),pw=W-L-R;
+  const steps=[600,1800,3600,7200,10800,21600,43200,86400],step=steps.find(v=>(t1-t0)/v<=pw/(small?9:13))||86400,b0=Math.floor(t0/step)*step,n=Math.max(1,Math.ceil((t1-b0)/step)),X=t=>L+(t-b0)/(n*step)*pw;
+  const bins=[...Array(n)].map((_,i)=>({t:b0+i*step,c:0,d:0,a:0}));
+  for(const[t,c,d]of D.traffic){const b=bins[Math.floor((t-b0)/step)];if(b){b.c+=c;b.d+=d}}
+  for(const a of list){const b=bins[Math.floor((a.ts-b0)/step)];if(b)b.a++}
+  const lane=small?40:30,top=8,P=top+lane*3+14,h=small?64:72,gap=30,Hh=P+h*2+gap+26;s.setAttribute('viewBox',`0 0 ${W} ${Hh}`);s.style.height=Hh+'px';s.replaceChildren();
+  const text=(x,y,t,a={})=>{const e=svg('text',{x,y,...a});e.textContent=t;s.append(e);return e};
+  // Two rows of columns that share the time axis. Each has its own scale, so neither hides the other.
+  [['c','Connections'],['d','DNS lookups']].forEach(([k,label],r)=>{const y0=P+r*(h+gap)+h,m=nice(Math.max(...bins.map(b=>b[k]),1)),bw=Math.min(24,Math.max(1,pw/n-2));
+    s.append(svg('line',{x1:L,x2:W-R,y1:y0+.5,y2:y0+.5,stroke:'var(--line)'}),svg('line',{x1:L,x2:W-R,y1:y0-h+.5,y2:y0-h+.5,stroke:'var(--line)'}));
+    if(small)text(L,y0-h-6,label);else text(0,y0-h/2+4,label);text(L-8,y0-h+5,m>=10000?m/1000+'K':num(m),{'text-anchor':'end'});text(L-8,y0+4,'0',{'text-anchor':'end'});
+    bins.forEach((b,i)=>{const v=b[k]/m*h,x=L+(i+.5)*pw/n-bw/2,q=Math.min(4,bw/2,v),y=y0-v;
+      if(v)s.append(svg('path',{d:`M${x} ${y0}V${y+q}q0 ${-q} ${q} ${-q}H${x+bw-q}q${q} 0 ${q} ${q}V${y0}Z`,fill:'var(--col)','data-i':i}))})});
+  bins.forEach((b,i)=>{const z=svg('rect',{x:L+i*pw/n,y:P,width:pw/n,height:h*2+gap,fill:'transparent'}),on=v=>s.querySelectorAll(`[data-i="${i}"]`).forEach(p=>p.setAttribute('fill',v));
+    z.onpointermove=e=>{on('var(--ink)');tip(e,`${when(b.t)} to ${time(b.t+step)}`,plural(b.c,'connection'),plural(b.d,'DNS lookup'))};z.onpointerleave=e=>{on('var(--col)');tip(e)};s.append(z)});
+  Object.keys(KIND).forEach((k,i)=>{const y=top+i*lane+(small?28:15);s.append(svg('line',{x1:L,x2:W-R,y1:y,y2:y,stroke:'var(--line)'}));small?text(L,y-14,MANY[k]):text(0,y+4,MANY[k]);
+    for(const a of list.filter(a=>a.kind===k)){const g=svg('g',{class:'hit '+k,tabindex:0,role:'button','aria-label':`${KIND[k]}, ${name(a.src)}, ${when(a.ts)}`,transform:`translate(${X(a.ts)} ${y})`}),r=a.id===open?9:7;
+      g.append(svg('circle',{r:14,fill:'transparent'}),k==='port_scan'?svg('circle',{r}):svg('rect',{x:-r*.9,y:-r*.9,width:r*1.8,height:r*1.8,rx:2,...(k==='lateral_movement'?{transform:'rotate(45)'}:{})}));
+      const m=g.lastChild;m.setAttribute('fill',a.reviewed?'var(--card)':`var(--${k})`);m.setAttribute('stroke',a.reviewed?`var(--${k})`:'var(--card)');m.setAttribute('stroke-width',2);
+      g.onclick=()=>pick(a.id,true);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(a.id,true)}};
+      g.onpointermove=g.onfocus=e=>tip(e,KIND[k],name(a.src),when(a.ts));g.onpointerleave=g.onblur=e=>tip(e);s.append(g)}});
+  const ticks=small?3:6,every=[3600,7200,10800,21600,43200,86400,172800,432000,864000].find(v=>n*step/v<=ticks)||864000,off=new Date(b0*1000).getTimezoneOffset()*60;
+  for(let t=Math.ceil((b0-off)/every)*every+off;t<t1;t+=every){const x=X(t);if(x>W-24)break;const mid=(t-off)%86400===0;text(x,Hh-5,mid||every>=86400?day(t):time(t),{'text-anchor':x<L+24?'start':'middle'});s.append(svg('line',{x1:x,x2:x,y1:Hh-26,y2:Hh-21,stroke:'var(--dim)'}))}
+  if($('tablebox').open)$('cells').replaceChildren(...bins.map(b=>el('tr','',el('td','',when(b.t)),el('td','num',num(b.c)),el('td','num',num(b.d)),el('td','num',num(b.a)))).reverse())}
+$('tablebox').ontoggle=()=>draw();
+
+/* ---------- page ---------- */
+const narrow=matchMedia('(max-width:860px)');
+function place(){const li=open!=null&&$('a'+open)?.parentElement;if(narrow.matches&&li)li.append($('detail'));else document.querySelector('.main').append($('detail'))}
+narrow.onchange=()=>draw();
+function pick(id,scroll){touched=true;open=narrow.matches&&open===id&&!scroll?null:id;draw();if(scroll&&narrow.matches)$('a'+id)?.scrollIntoView({block:'start'})}
+function head(){
+  const s=D.status,todo=D.alerts.filter(a=>!a.reviewed),devs=new Set(todo.map(a=>a.src)).size,old=s&&!s.replay&&Date.now()/1000-s.updated>30;
+  $('state').textContent=!s?'No data yet':s.replay?`Recorded traffic, ${day(s.since)} to ${day(s.updated)}`:old?`Stopped ${when(s.updated,1)}`:s.learned<1?`Learning what is normal, ${Math.floor(s.learned*100)}% done`:`Watching ${(s.watching||[]).join(', ')||'now'}`;
+  $('verdict').textContent=todo.length?`${plural(todo.length,'alert')} to review`:D.alerts.length?'All caught up':s?'All quiet':'Waiting for traffic';
+  $('latest').textContent=todo.length?`On ${plural(devs,'device')}. Latest: ${KIND[todo[0].kind]||todo[0].kind}, ${when(todo[0].ts,1)}.`:D.alerts.length?`You have reviewed all ${plural(D.alerts.length,'alert')}.`:s?`Nothing unusual since ${when(s.since,1)}.`:'Start Lanwatch to see your network here.';
+  document.title=(todo.length?`(${todo.length}) `:'')+'Lanwatch';
+  $('nums').replaceChildren(...(s?[['Connections checked',s.connections],['DNS lookups checked',s.dns_queries]]:[]).map(([k,v])=>el('div','',el('dt','',k),el('dd','',num(v)))));
+  const w=[];if(old)w.push('Lanwatch is not running, so new alerts will not appear. Start it again with: sudo systemctl start lanwatch');
+  if(s?.dropped)w.push(`${plural(s.dropped,'packet')} went by too fast to check. If this keeps rising, some alerts may be wrong or missing.`);
+  if(s?.undelivered)w.push(`${plural(s.undelivered,'alert message')} could not be sent. Check the alert settings.`);
+  $('warnings').replaceChildren(...w.map(t=>el('p','warn',t)))}
+function draw(){
+  const kind=$('kind').value;if(range===null)range=D.status?.replay?0:1;
+  for(const b of $('range').children)b.setAttribute('aria-pressed',+b.dataset.d===range);
+  const ds=$('device'),keep=ds.value,ips=[...new Set(D.alerts.map(a=>a.src))];ds.replaceChildren(ds.options[0],...ips.map(ip=>{const o=el('option','',full(ip));o.value=ip;return o}));ds.value=ips.includes(keep)?keep:'';
+  head();const list=shown();
+  if(!list.some(a=>a.id===open))open=null;if(open===null&&!narrow.matches&&list.length)open=(list.find(a=>!a.reviewed)||list[0]).id;
+  $('count').textContent=list.length?plural(list.length,'alert'):'Alerts';
+  document.querySelector('.main').append($('detail'));
+  const all=el('button','link','Show all alerts');all.onclick=()=>{range=0;$('kind').value=$('device').value='';$('old').checked=true;draw()};
+  $('list').replaceChildren(...(list.length?list.map(a=>{const b=el('button','row',el('i','dot'),el('strong','',KIND[a.kind]||a.kind),el('time','',when(a.ts)),el('span','who',name(a.src)+(a.reviewed?' · reviewed':'')));
+    b.id='a'+a.id;b.setAttribute('aria-expanded',a.id===open);b.onclick=()=>pick(a.id);return el('li',a.kind+(a.reviewed?' done':''),b)}):[el('li','empty',D.alerts.length?'No alerts match these filters. ':'No alerts so far.',D.alerts.length?all:null)]));
+  detail(list.find(a=>a.id===open));place();chart(list);
+  $('devs').replaceChildren(ips.length?table(ips):el('p','empty','No device has raised an alert.'))}
+function table(ips){const b=el('tbody');for(const ip of ips){const mine=D.alerts.filter(a=>a.src===ip),l=el('button','link',name(ip));l.onclick=()=>{$('device').value=ip;range=0;draw();$('count').scrollIntoView({block:'center'})};
+    const kinds=Object.keys(KIND).filter(k=>mine.some(a=>a.kind===k)).map(k=>`${KIND[k]}${mine.filter(a=>a.kind===k).length>1?' ×'+mine.filter(a=>a.kind===k).length:''}`).join(', ');
+    b.append(el('tr','',el('td','',l,D.names[ip]?el('div','sub',ip):null),el('td','',kinds),el('td','',when(mine[0].ts)),el('td','num',num(mine.filter(a=>!a.reviewed).length))))}
+  return el('table','',el('thead','',el('tr','',...['Device','What it did','Latest'].map(t=>el('th','',t)),el('th','num','To review'))),b)}
 async function load(){
-  let d;try{d=await(await fetch('/api')).json()}catch{$('state').textContent='Lanwatch is not responding';return}
-  const s=d.status,old=s&&!s.replay&&Date.now()/1000-s.updated>30;
-  $('state').textContent=!s?'No data yet':s.replay?'Recorded capture':old?'Stopped '+new Date(s.updated*1000).toLocaleString():s.learned<1?`Learning what is normal, ${Math.floor(s.learned*100)}% done`:'Watching';
-  $('nums').replaceChildren(...(s?[['Alerts',d.alerts.length],['Connections',s.connections],['DNS queries',s.dns_queries],['Packets dropped',s.dropped],['Alerts not delivered',s.undelivered]]:[]).map(([k,v])=>{const b=el('div');b.append(el('dt','',k),el('dd','',v.toLocaleString()));return b}));
-  $('list').replaceChildren(...(d.alerts.length?d.alerts.map(a=>{const li=el('li',a.kind in N?a.kind:''),t=el('div','top'),ev=el('div','ev');
-    t.append(el('span','kind',`${N[a.kind]||a.kind}, ${a.severity}`),el('time','',new Date(a.ts*1000).toLocaleString()));
-    for(const[k,v]of Object.entries(a.evidence))ev.append(el('span','',k.replaceAll('_',' ')),el('span','',val(v)));
-    li.append(t,el('div','sum',a.summary),ev);return li}):[el('li','','No alerts so far.')]));
-}
+  try{const r=await fetch('/api');if(!r.ok)throw 0;D=await r.json()}catch{$('state').textContent='Lanwatch is not responding';return}
+  // Redraw everything only when something changed, so reading and typing are never interrupted.
+  const n=JSON.stringify([D.alerts.map(a=>[a.id,a.reviewed]),D.traffic.length,D.traffic.at(-1),D.names,D.status?.replay]);
+  if(n!==sig){sig=n;const f=document.activeElement?.id,raw=$('detail').querySelector('details')?.open;draw();if(f&&f!==document.activeElement?.id)$(f)?.focus({preventScroll:true});if(raw)$('detail').querySelector('details').open=true}else head()}
+let w=0;const ro=new ResizeObserver(()=>{const x=$('chart').clientWidth;if(D&&x!==w){w=x;chart(shown())}});ro.observe($('chart'));
 load();setInterval(load,5000);
+}
 </script></body></html>
